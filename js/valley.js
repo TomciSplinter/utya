@@ -124,7 +124,7 @@
     // ================================================================= the old one: ten metres of marble on the north-west shore, looking out over the water
     var TS = -2.07, STAT = PW.shoreAt(TS, 7.5), SD = PW.shoreAt(TS, -4), statY = H(STAT.x, STAT.z);
     (function () {
-      var st = PW.buildStatue(10, c.coarse ? 0.0032 : 0.0025, c.coarse ? 0.014 : 0.011);
+      var st = PW.buildStatue(10, c.coarse ? 0.003 : 0.0025);
       st.position.set(STAT.x, statY + 0.9, STAT.z); st.rotation.y = yawTo(STAT.x, STAT.z, SD.x + 6, SD.z + 14); scene.add(st);
       for (var n = 0; n < 7; n++) { var a = n / 7 * 6.283 + 0.4, rr = 3.2 + rnd() * 1.6, s = 0.7 + rnd() * 1.1, px = STAT.x + Math.cos(a) * rr, pz = STAT.z + Math.sin(a) * rr; B.add(PW.jitter(PW.ico(1), 0.2, 900 + n), M(px, H(px, pz) + s * 0.2, pz, rnd() * 0.4, rnd() * 6, 0, s * 1.2, s * 0.6, s), n % 2 ? K.rock : K.rock2); }
       c.col(STAT.x, STAT.z, 3.4); c.blk({ x: STAT.x, z: STAT.z, r: 2.4, h: statY + 11 });
@@ -134,9 +134,11 @@
     var river;
     (function () {
       var F = PW.FLY, gH = c.gridH, n, L;
-      var rp = [], ru = [], ri = [], rows = 0;
+      var rp = [], ru = [], ri = [], rows = 0, ry = [], HB = new PW.Builder();
+      for (L = F.Ls + 4; L <= 3960; L += 10) { var w0 = 16 + 5 * Math.sin(L / 300) * Math.sin(L / 300), a5 = F.at(L, -w0), b5 = F.at(L, w0), c5 = F.at(L, 0); ry.push(Math.max(gH(a5.x, a5.z), gH(b5.x, b5.z), gH(c5.x, c5.z))); }
+      function riverY(L) { var k0 = clamp(Math.round((L - F.Ls - 4) / 10), 2, ry.length - 3); return (ry[k0 - 2] + ry[k0 - 1] + ry[k0] + ry[k0 + 1] + ry[k0 + 2]) / 5 + 0.9; }    // laid over the ground as it is, smoothed along its length
       for (L = F.Ls + 4; L <= 3960; L += 10) {
-        var w = 16 + 5 * Math.sin(L / 300) * Math.sin(L / 300), a = F.at(L, -w), b = F.at(L, w), y = PW.riverZ(L) + 0.03 * w + 0.5;
+        var w = 16 + 5 * Math.sin(L / 300) * Math.sin(L / 300), a = F.at(L, -w), b = F.at(L, w), y = riverY(L);
         rp.push(a.x, y, a.z, b.x, y, b.z); ru.push(0, L / 40, 1, L / 40);
         if (rows) { var o = rows * 2; ri.push(o - 2, o, o - 1, o, o + 1, o - 1); }
         rows++;
@@ -189,26 +191,28 @@
       }
       trees.count = placed; trees.instanceMatrix.needsUpdate = true; if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
       trees.frustumCulled = false; scene.add(trees);
-      out.trees = placed; out.noReflect = [trees, river];
+      out.trees = placed;
 
       // three hamlets of flat-roofed stone huts on the valley floor, each with a walled yard; and a footbridge
       [[760, 95], [1650, -105], [2550, 110]].forEach(function (hm, hi) {
         for (n = 0; n < 5; n++) {
           var hp = F.at(hm[0] + (n % 3) * 17 - 14 + rnd() * 5, hm[1] + (n > 2 ? 16 : 0) + rnd() * 5 + (hm[1] > 0 ? 1 : -1) * n * 3), hy = gH(hp.x, hp.z), yaw = Math.atan2(F.hx, F.hz) + (rnd() - 0.5) * 0.4, sx = 6 + rnd() * 3, sz = 4.5 + rnd() * 2;
-          B.add(BOX, M(hp.x, hy + 1.3, hp.z, 0, yaw, 0, sx, 3.2, sz), n % 2 ? K.rock : K.rock2);
-          B.add(BOX, M(hp.x, hy + 3.0, hp.z, 0, yaw, 0, sx + 0.7, 0.32, sz + 0.7), K.dark);
-          B.add(BOX, M(hp.x + Math.sin(yaw) * (sz / 2 + 0.02), hy + 0.95, hp.z + Math.cos(yaw) * (sz / 2 + 0.02), 0, yaw, 0, 1.0, 1.9, 0.1), K.woodDark);
-          B.add(BOX, M(hp.x - Math.cos(yaw) * (sx / 2 + 0.8), hy + 0.6, hp.z + Math.sin(yaw) * (sx / 2 + 0.8), 0, yaw, 0, 1.2, 1.2, sz * 0.7), K.wood);       // firewood against the wall
+          HB.add(BOX, M(hp.x, hy + 1.3, hp.z, 0, yaw, 0, sx, 3.2, sz), n % 2 ? K.rock : K.rock2);
+          HB.add(BOX, M(hp.x, hy + 3.0, hp.z, 0, yaw, 0, sx + 0.7, 0.32, sz + 0.7), K.dark);
+          HB.add(BOX, M(hp.x + Math.sin(yaw) * (sz / 2 + 0.02), hy + 0.95, hp.z + Math.cos(yaw) * (sz / 2 + 0.02), 0, yaw, 0, 1.0, 1.9, 0.1), K.woodDark);
+          HB.add(BOX, M(hp.x - Math.cos(yaw) * (sx / 2 + 0.8), hy + 0.6, hp.z + Math.sin(yaw) * (sx / 2 + 0.8), 0, yaw, 0, 1.2, 1.2, sz * 0.7), K.wood);       // firewood against the wall
         }
         var yc = F.at(hm[0], hm[1] + (hm[1] > 0 ? 34 : -34)), yy = gH(yc.x, yc.z), yw = Math.atan2(F.hx, F.hz);
-        [[0, 11, 24, 0.7], [0, -11, 24, 0.7], [12, 0, 0.7, 22], [-12, 0, 0.7, 22]].forEach(function (q) { B.add(BOX, M(yc.x + Math.sin(yw) * q[1] + Math.cos(yw) * q[0], yy + 0.5, yc.z + Math.cos(yw) * q[1] - Math.sin(yw) * q[0], 0, yw, 0, q[2], 1.1, q[3]), K.rock2); });
-        B.add(PW.cyl(0.07, 0.09, 6, 5), M(yc.x, yy + 3, yc.z), K.woodDark);
-        [K.blue, K.white, K.red, K.green, K.gold].forEach(function (col2, k2) { B.add(BOX, M(yc.x + 0.35, yy + 5.6 - k2 * 0.55, yc.z, 0, yw, 0, 0.6, 0.42, 0.03), col2, { sway: 0.5, mat: 0 }); });
+        [[0, 11, 24, 0.7], [0, -11, 24, 0.7], [12, 0, 0.7, 22], [-12, 0, 0.7, 22]].forEach(function (q) { HB.add(BOX, M(yc.x + Math.sin(yw) * q[1] + Math.cos(yw) * q[0], yy + 0.5, yc.z + Math.cos(yw) * q[1] - Math.sin(yw) * q[0], 0, yw, 0, q[2], 1.1, q[3]), K.rock2); });
+        HB.add(PW.cyl(0.07, 0.09, 6, 5), M(yc.x, yy + 3, yc.z), K.woodDark);
+        [K.blue, K.white, K.red, K.green, K.gold].forEach(function (col2, k2) { HB.add(BOX, M(yc.x + 0.35, yy + 5.6 - k2 * 0.55, yc.z, 0, yw, 0, 0.6, 0.42, 0.03), col2, { sway: 0.5, mat: 0 }); });
       });
-      var br = F.at(800, 0), by = PW.riverZ(800) + 2.2, byaw = Math.atan2(-F.nz, F.nx);
-      B.add(BOX, M(br.x, by, br.z, 0, byaw, 0, 46, 0.3, 2.4), K.wood);
-      [-15, 0, 15].forEach(function (q) { B.add(BOX, M(br.x + F.nx * q, by - 1.3, br.z + F.nz * q, 0, byaw, 0, 1.4, 2.6, 2.0), K.rock2); });
-      [-1, 1].forEach(function (sd) { B.add(BOX, M(br.x + F.hx * 1.1 * sd, by + 0.6, br.z + F.hz * 1.1 * sd, 0, byaw, 0, 46, 0.08, 0.08), K.woodDark); });
+      var br = F.at(800, 0), by = riverY(800) + 1.6, byaw = Math.atan2(-F.nz, F.nx);
+      HB.add(BOX, M(br.x, by, br.z, 0, byaw, 0, 46, 0.3, 2.4), K.wood);
+      [-15, 0, 15].forEach(function (q) { HB.add(BOX, M(br.x + F.nx * q, by - 1.3, br.z + F.nz * q, 0, byaw, 0, 1.4, 2.6, 2.0), K.rock2); });
+      [-1, 1].forEach(function (sd) { HB.add(BOX, M(br.x + F.hx * 1.1 * sd, by + 0.6, br.z + F.hz * 1.1 * sd, 0, byaw, 0, 46, 0.08, 0.08), K.woodDark); });
+      var huts = c.propMesh(HB, { attr: true }); huts.frustumCulled = false; scene.add(huts);
+      out.introOnly = [trees, river, huts];
     })();
 
     // ================================================================= bubbles
