@@ -45,7 +45,7 @@
   var camera = new T.PerspectiveCamera(36, 1, 0.5, 32000);
   var pog = new PW.Pog();
   scene.add(pog.root);
-  var world = new PW.World(scene, pog, { shadowSize: coarse ? 1536 : 2048, grid: coarse ? 320 : 400, reflEvery: coarse ? 2 : 1 });
+  var world = new PW.World(scene, pog, { shadowSize: coarse ? 1536 : 2048, grid: coarse ? 320 : 400, reflEvery: coarse ? 2 : 1, coarse: coarse });
   var fx = new PW.Fx(renderer);
   fx.u.uGrain.value = 0.02; fx.u.uVig.value = 0.2; fx.u.uSoft.value = 0;       // clean and bright: this is a toy, not a film
   var penv = pog.env = { landY: world.landY, groundY: world.groundY, canWalk: world.canWalk, colliders: world.colliders, spots: world.spotList, nav: world.nav, wander: false, wanderC: world.wanderC, chapterSpot: null };

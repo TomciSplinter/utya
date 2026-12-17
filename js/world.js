@@ -21,7 +21,7 @@
   }
 
   // ------------------------------------------------------------------ the shape of the land
-  var LAKE = { rx: 116, rz: 150 };
+  var LAKE = { rx: 116, rz: 150 }, PEAKS_EXTRA = [];
   function lakeR(th) { return 1 + 0.15 * Math.sin(2 * th + 1.1) + 0.09 * Math.sin(3 * th - 0.4) + 0.05 * Math.sin(5 * th + 2.0) + 0.025 * Math.sin(9 * th + 0.7); }
   /* metres inland from the water's edge (negative out on the lake) */
   function shoreD(x, z) {
@@ -32,6 +32,24 @@
   PW.shoreD = shoreD;
   PW.shoreAt = function (th, off) { var R = lakeR(th), sc = Math.hypot(Math.cos(th) * LAKE.rx, Math.sin(th) * LAKE.rz), k = R + (off || 0) / sc; return { x: Math.cos(th) * LAKE.rx * k, z: Math.sin(th) * LAKE.rz * k }; };
 
+  /* the line the lens flies in along: up the south-east valley to the duck by the statue. A river runs down that valley to the lake, and mountains stand either side of it. */
+  PW.STATUE = { ts: -2.07, inland: 7.5, duck: -17.5 };
+  var FLY = (function () {
+    var st = PW.shoreAt(PW.STATUE.ts, PW.STATUE.inland), hm = PW.shoreAt(PW.STATUE.ts, PW.STATUE.duck);
+    var az = Math.atan2(hm.x - st.x, -(hm.z - st.z)) - 4 * Math.PI / 180, hx = Math.sin(az), hz = -Math.cos(az);
+    var f = { az: az * 180 / Math.PI, hx: hx, hz: hz, fx: hm.x + hx * 8.4, fz: hm.z + hz * 8.4, nx: hz, nz: -hx, Ls: 0 };
+    for (var L = 20; L < 900; L += 2) if (shoreD(f.fx + hx * L, f.fz + hz * L) > 0) { f.Ls = L; break; }
+    f.at = function (L, lat) { var m = meander(L) + (lat || 0); return { x: f.fx + hx * L + f.nx * m, z: f.fz + hz * L + f.nz * m }; };
+    return f;
+  })();
+  function meander(L) { return 45 * Math.sin(L / 230) + 22 * Math.sin(L / 97 + 1.3); }
+  function riverZ(L) { return 0.5 + 0.08 * Math.max(0, L - FLY.Ls); }
+  PW.FLY = FLY; PW.riverZ = riverZ;
+  (function () {      // six more mountains, three a side, set back from the river
+    [[2600, 1700, 1500, 1700], [2600, -1700, 1400, 1700], [1500, 1500, 1250, 1500], [1500, -1500, 1150, 1500], [3500, 2300, 1750, 2150], [3600, -2300, 1650, 2150]].forEach(function (q) {
+      PEAKS_EXTRA.push([FLY.fx + FLY.hx * q[0] + FLY.nx * q[1], FLY.fz + FLY.hz * q[0] + FLY.nz * q[1], q[2], q[3]]);
+    });
+  })();
   // name, x, z, height, reach
   var PEAKS = [[400, -6200, 2000, 5200], [-3500, -4900, 2050, 3900], [3900, -4500, 2150, 3700], [4700, 300, 1500, 3500], [-4800, 900, 1650, 3700],
     [-3200, 4900, 1050, 3200], [3400, 5400, 1150, 3300], [300, 9600, 1700, 4600], [-8200, -1800, 2300, 4600], [8300, -900, 2200, 4300],
@@ -42,6 +60,7 @@
   function mountains(x, z) {
     var wx = x + 520 * (vn(x / 2100 + 3.1, z / 2100 - 1.7) - 0.5), wz = z + 520 * (vn(x / 2100 - 8.2, z / 2100 + 5.5) - 0.5);
     var m4 = 0;
+    if (PEAKS_EXTRA.length) { PEAKS = PEAKS.concat(PEAKS_EXTRA); PEAKS_EXTRA.length = 0; }
     for (var i = 0; i < PEAKS.length; i++) {
       var p = PEAKS[i], d = Math.hypot(wx - p[0], wz - p[1]) / p[3];
       if (d < 1) { var k = 1 - d, h = p[2] * (0.5 * Math.pow(k, 1.6) + 0.5 * k * k * k * k); m4 += h * h * h * h; }
@@ -60,6 +79,14 @@
       h += (fbm(x / 23 + 4.4, z / 23 - 9.1, 3) - 0.5) * 2.4 * smooth((d - 6) / 34) + (fbm(x / 5.2, z / 5.2, 2) - 0.5) * 0.3 * smooth((d - 1.5) / 6);
       var w = smooth((d - 70) / 760); w *= Math.sqrt(w);
       if (w > 0) h += w * Math.max(0, mountains(x, z));
+      var fl = (x - FLY.fx) * FLY.hx + (z - FLY.fz) * FLY.hz;                     // the river's own valley floor: level across, falling steadily to the lake
+      if (fl > FLY.Ls - 30 && fl < 4500) {
+        var lat = Math.abs((x - FLY.fx) * FLY.nx + (z - FLY.fz) * FLY.nz - meander(fl));
+        if (lat < 320) {
+          var kk = smooth((320 - lat) / 200) * smooth((d - 6) / 50) * (1 - smooth((fl - 3900) / 600));
+          h = lerp(h, riverZ(fl) + 0.03 * lat + (fbm(x / 31, z / 31, 2) - 0.5) * 1.2 * smooth((lat - 30) / 60), kk);
+        }
+      }
     }
     return h;
   }
@@ -390,11 +417,13 @@
       reflCam.updateMatrixWorld();
       var auto = renderer.shadowMap.autoUpdate, prev = renderer.getRenderTarget();
       renderer.shadowMap.autoUpdate = false; lake.visible = false; flare.visible = false;
+      var nr = places.noReflect || [], q2; for (q2 = 0; q2 < nr.length; q2++) nr[q2].visible = false;
       renderer.clippingPlanes = clip;
       renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, reflCam);
       renderer.setRenderTarget(prev);
       renderer.clippingPlanes = noClip;
       renderer.shadowMap.autoUpdate = auto; lake.visible = true; flare.visible = true;
+      for (q2 = 0; q2 < nr.length; q2++) nr[q2].visible = true;
     };
 
     // --------------------------------------------------------------- clouds
@@ -411,7 +440,9 @@
     // x, y, z, spread x/y/z, puffs, size
     var BANKS = [[900, 1350, -5200, 1500, 220, 900, 9, 1500], [-2600, 1050, -4600, 1300, 260, 900, 9, 1300], [3500, 1250, -4300, 1200, 200, 900, 7, 1250], [-1500, 700, -3300, 900, 120, 500, 6, 800],
       [4300, 820, -300, 700, 160, 1400, 6, 1100], [-4500, 900, 600, 700, 160, 1500, 6, 1150], [0, 210, 3600, 1100, 50, 1500, 8, 1000], [-2800, 620, 4300, 900, 120, 800, 5, 1000],
-      [3000, 660, 4800, 900, 120, 800, 5, 1000], [2300, 1900, -6600, 1600, 200, 600, 5, 1700], [-600, 430, -2300, 500, 60, 420, 4, 520]];
+      [3000, 660, 4800, 900, 120, 800, 5, 1000], [2300, 1900, -6600, 1600, 200, 600, 5, 1700], [-600, 430, -2300, 500, 60, 420, 4, 520],
+      [FLY.fx + FLY.hx * 2500 + FLY.nx * 1500, 1050, FLY.fz + FLY.hz * 2500 + FLY.nz * 1500, 500, 110, 600, 5, 760], [FLY.fx + FLY.hx * 2600 - FLY.nx * 1500, 980, FLY.fz + FLY.hz * 2600 - FLY.nz * 1500, 500, 110, 600, 5, 760],
+      [FLY.fx + FLY.hx * 1500 + FLY.nx * 1250, 860, FLY.fz + FLY.hz * 1500 + FLY.nz * 1250, 420, 90, 500, 4, 620], [FLY.fx + FLY.hx * 1450 - FLY.nx * 1250, 800, FLY.fz + FLY.hz * 1450 - FLY.nz * 1250, 420, 90, 500, 4, 620]];
     var cPos = [], cSize = [], cSeed = [], cl = [];
     BANKS.forEach(function (b) { for (var k = 0; k < b[6]; k++) { var s = b[7] * (0.65 + rnd() * 0.7), ly = rnd() * 2 - 1; cl.push([b[0] + (rnd() * 2 - 1) * b[3], b[1] + ly * b[4], b[2] + (rnd() * 2 - 1) * b[5], s, s * (0.42 + rnd() * 0.16), rnd(), ly * 0.5 + 0.5]); } });
     cl.sort(function (a, b) { return (b[0] * b[0] + b[2] * b[2]) - (a[0] * a[0] + a[2] * a[2]); });
@@ -456,7 +487,7 @@
     function blk(o) { self.blockers.push(o); }
     function col(x, z, r, x2, z2) { self.colliders.push({ ax: x, az: z, bx: x2 === undefined ? x : x2, bz: z2 === undefined ? z : z2, r: r }); }
     function waveNow(x, z) { return PW.waveY(x, z, PW.U.uTime.value); }
-    var places = PW.buildPlaces({ starTex: self.starTex, B: B, TB: TB, GL: GLB, LV: LV, rnd: rnd, scene: scene, pog: pog, blk: blk, col: col, propMesh: propMesh, colliders: this.colliders, H: H, noise: noise });
+    var places = PW.buildPlaces({ starTex: self.starTex, B: B, TB: TB, GL: GLB, LV: LV, rnd: rnd, scene: scene, pog: pog, blk: blk, col: col, propMesh: propMesh, colliders: this.colliders, H: H, gridH: gridH, noise: noise, coarse: !!opts.coarse });
     var land = propMesh(B, { attr: true });
     land.frustumCulled = false; scene.add(land);
     var lampMat = new T.MeshBasicMaterial({ vertexColors: true, fog: true }), lavaMat = new T.MeshBasicMaterial({ vertexColors: true, fog: true });

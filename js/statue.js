@@ -5,7 +5,7 @@
   if (!window.THREE) return;
   var T = THREE, PW = window.PW;
 
-  PW.buildStatue = function (height, headCell) {
+  PW.buildStatue = function (height, headCell, bodyCell) {
     var SH = PW.SH, BODY = [], CLOTH = [], G = BODY;
     var _e = new T.Euler(), _m4 = new T.Matrix4();
     function rot(ax, ay, az) { if (!ax && !ay && !az) return null; var e = _m4.makeRotationFromEuler(_e.set(ax || 0, ay || 0, az || 0)).elements; return [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]]; }   // rows of the inverse
@@ -238,7 +238,7 @@
     }
     function slab(list, y) { return list.filter(function (p) { return y >= p.b[2] && y <= p.b[3]; }); }
     // the body and the cloth, a centimetre at a time
-    skin(-0.53, 0.53, -0.02, 1.7, -0.2, 0.22, 0.011, function (y) {
+    skin(-0.53, 0.53, -0.02, 1.7, -0.2, 0.22, bodyCell || 0.011, function (y) {
       var lb = slab(BODY, y), lc = slab(CLOTH, y);
       return function (x, z) {
         var d = lb.length ? group(lb, x, y, z) : 1e9;

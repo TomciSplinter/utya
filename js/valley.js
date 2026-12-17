@@ -124,10 +124,91 @@
     // ================================================================= the old one: ten metres of marble on the north-west shore, looking out over the water
     var TS = -2.07, STAT = PW.shoreAt(TS, 7.5), SD = PW.shoreAt(TS, -4), statY = H(STAT.x, STAT.z);
     (function () {
-      var st = PW.buildStatue(10, window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 0.003 : 0.0025);
+      var st = PW.buildStatue(10, c.coarse ? 0.0032 : 0.0025, c.coarse ? 0.014 : 0.011);
       st.position.set(STAT.x, statY + 0.9, STAT.z); st.rotation.y = yawTo(STAT.x, STAT.z, SD.x + 6, SD.z + 14); scene.add(st);
       for (var n = 0; n < 7; n++) { var a = n / 7 * 6.283 + 0.4, rr = 3.2 + rnd() * 1.6, s = 0.7 + rnd() * 1.1, px = STAT.x + Math.cos(a) * rr, pz = STAT.z + Math.sin(a) * rr; B.add(PW.jitter(PW.ico(1), 0.2, 900 + n), M(px, H(px, pz) + s * 0.2, pz, rnd() * 0.4, rnd() * 6, 0, s * 1.2, s * 0.6, s), n % 2 ? K.rock : K.rock2); }
       c.col(STAT.x, STAT.z, 3.4); c.blk({ x: STAT.x, z: STAT.z, r: 2.4, h: statY + 11 });
+    })();
+
+    // ================================================================= the way in: a river running down its valley to the lake, forest either side, herders' huts, a footbridge
+    var river;
+    (function () {
+      var F = PW.FLY, gH = c.gridH, n, L;
+      var rp = [], ru = [], ri = [], rows = 0;
+      for (L = F.Ls + 4; L <= 3960; L += 10) {
+        var w = 16 + 5 * Math.sin(L / 300) * Math.sin(L / 300), a = F.at(L, -w), b = F.at(L, w), y = PW.riverZ(L) + 0.03 * w + 0.5;
+        rp.push(a.x, y, a.z, b.x, y, b.z); ru.push(0, L / 40, 1, L / 40);
+        if (rows) { var o = rows * 2; ri.push(o - 2, o, o - 1, o, o + 1, o - 1); }
+        rows++;
+      }
+      var rg = new T.BufferGeometry();
+      rg.setAttribute('position', new T.Float32BufferAttribute(rp, 3)); rg.setAttribute('uv', new T.Float32BufferAttribute(ru, 2)); rg.setIndex(ri);
+      river = new T.Mesh(rg, new T.ShaderMaterial({
+        uniforms: Object.assign({ uTime: PW.U.uTime, uNoise: SH.NOISE, uBright: { value: new T.Color(1, 1, 1) }, uL0: { value: (F.Ls + 4) / 40 } }, SH.ENVU, SH.FOG), transparent: true, side: T.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+        vertexShader: 'varying vec3 vWp; varying vec2 vUv; void main() { vWp = position; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+        fragmentShader: [
+          'uniform float uTime; uniform float uL0; uniform sampler2D uNoise; uniform vec3 uBright; varying vec3 vWp; varying vec2 vUv;', SH.AERIAL, SH.ENVCOL,
+          'void main() {',
+          '  vec4 nz = texture2D(uNoise, vWp.xz / 60.0);',
+          '  float e = abs(vUv.x - 0.5) * 2.0, water = 1.0 - smoothstep(0.5, 0.62, e + (nz.r - 0.5) * 0.5);',                 // braided: water down the middle, pale gravel bars either side
+          '  vec2 g = texture2D(uNoise, vec2(vUv.x * 0.6, vUv.y * 1.6 + uTime * 0.11)).gb - 0.5;',
+          '  vec3 N = normalize(vec3(g.x * 0.5, 1.0, g.y * 0.5)), V = normalize(cameraPosition - vWp);',
+          '  float F = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);',
+          '  vec3 c = mix(uWaterC * 1.15, envCol(reflect(-V, N)), F) + uSunCol * pow(max(dot(N, normalize(uSunDir + V)), 0.0), 300.0) * 1.5;',
+          '  c += uBright * 0.07 * smoothstep(0.55, 0.8, texture2D(uNoise, vec2(vUv.x * 1.6, vUv.y * 0.3 + uTime * 0.2)).r);',    // long pale streaks of faster water
+          '  vec3 gravel = mix(vec3(0.15, 0.145, 0.135), vec3(0.3, 0.29, 0.27), nz.a) * (uBright * 0.9 + 0.05);',
+          '  c = mix(gravel, c, water);',
+          '  gl_FragColor = vec4(aerial(c, vWp), (1.0 - smoothstep(0.82, 1.0, e + (nz.a - 0.5) * 0.3)) * smoothstep(uL0, uL0 + 0.9, vUv.y));',
+          '}'].join('\n')
+      }));
+      river.frustumCulled = false; river.renderOrder = 0.5; scene.add(river);
+
+      // forest: thousands of dark firs in drifts up both sides of the valley, a few larches gone gold among them
+      var tp = [], tn = [];
+      [[0.36, 0.8, 0.04], [0.23, 0.72, 0.56]].forEach(function (q) {                 // two tiers, six faces each: a fir from any distance
+        for (n = 0; n < 6; n++) {
+          var a0 = n / 6 * 6.283, a1 = (n + 1) / 6 * 6.283, am = (a0 + a1) / 2, sl = Math.atan2(q[0], q[1]), ny = Math.sin(sl), nh = Math.cos(sl);
+          tp.push(0, q[2] + q[1], 0, Math.sin(a1) * q[0], q[2], Math.cos(a1) * q[0], Math.sin(a0) * q[0], q[2], Math.cos(a0) * q[0]);
+          for (var v3 = 0; v3 < 3; v3++) tn.push(Math.sin(am) * nh, ny, Math.cos(am) * nh);
+        }
+      });
+      var tg = new T.BufferGeometry(); tg.setAttribute('position', new T.Float32BufferAttribute(tp, 3)); tg.setAttribute('normal', new T.Float32BufferAttribute(tn, 3));
+      var NT = c.coarse ? 2000 : 3600, trees = new T.InstancedMesh(tg, new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide }), NT), placed = 0, tries = 0;
+      var tm = new T.Matrix4(), tq = new T.Quaternion(), tv = new T.Vector3(), ts = new T.Vector3(), tc = new T.Color(), UPV = new T.Vector3(0, 1, 0);
+      while (placed < NT && tries++ < NT * 14) {
+        L = 300 + Math.pow(rnd(), 0.85) * 3000;
+        var lat = (rnd() < 0.5 ? -1 : 1) * (30 + rnd() * rnd() * 900), p = F.at(L, lat);
+        if (Math.sin(p.x / 71) * Math.sin(p.z / 57) + 0.6 * Math.sin(p.x / 23 + p.z / 31) < -0.25 + (Math.abs(lat) < 120 ? 0.5 : 0)) continue;      // drifts and clearings; thinner on the valley floor
+        var ty = gH(p.x, p.z);
+        if (ty < 2 || ty > 520 || Math.hypot(p.x, p.z) < 300) continue;
+        if (Math.hypot(gH(p.x + 6, p.z) - ty, gH(p.x, p.z + 6) - ty) / 6 > 0.62) continue;
+        var th2 = 8 + rnd() * 9, gold = rnd() < 0.045;
+        trees.setMatrixAt(placed, tm.compose(tv.set(p.x, ty - 0.3, p.z), tq.setFromAxisAngle(UPV, rnd() * 6.283), ts.set(th2 * (0.85 + rnd() * 0.3), th2, th2 * (0.85 + rnd() * 0.3))));
+        trees.setColorAt(placed, gold ? tc.setRGB(0.27 + rnd() * 0.06, 0.17, 0.025) : tc.setRGB(0.024 + rnd() * 0.022, 0.066 + rnd() * 0.045, 0.03 + rnd() * 0.016));
+        placed++;
+      }
+      trees.count = placed; trees.instanceMatrix.needsUpdate = true; if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
+      trees.frustumCulled = false; scene.add(trees);
+      out.trees = placed; out.noReflect = [trees, river];
+
+      // three hamlets of flat-roofed stone huts on the valley floor, each with a walled yard; and a footbridge
+      [[760, 95], [1650, -105], [2550, 110]].forEach(function (hm, hi) {
+        for (n = 0; n < 5; n++) {
+          var hp = F.at(hm[0] + (n % 3) * 17 - 14 + rnd() * 5, hm[1] + (n > 2 ? 16 : 0) + rnd() * 5 + (hm[1] > 0 ? 1 : -1) * n * 3), hy = gH(hp.x, hp.z), yaw = Math.atan2(F.hx, F.hz) + (rnd() - 0.5) * 0.4, sx = 6 + rnd() * 3, sz = 4.5 + rnd() * 2;
+          B.add(BOX, M(hp.x, hy + 1.3, hp.z, 0, yaw, 0, sx, 3.2, sz), n % 2 ? K.rock : K.rock2);
+          B.add(BOX, M(hp.x, hy + 3.0, hp.z, 0, yaw, 0, sx + 0.7, 0.32, sz + 0.7), K.dark);
+          B.add(BOX, M(hp.x + Math.sin(yaw) * (sz / 2 + 0.02), hy + 0.95, hp.z + Math.cos(yaw) * (sz / 2 + 0.02), 0, yaw, 0, 1.0, 1.9, 0.1), K.woodDark);
+          B.add(BOX, M(hp.x - Math.cos(yaw) * (sx / 2 + 0.8), hy + 0.6, hp.z + Math.sin(yaw) * (sx / 2 + 0.8), 0, yaw, 0, 1.2, 1.2, sz * 0.7), K.wood);       // firewood against the wall
+        }
+        var yc = F.at(hm[0], hm[1] + (hm[1] > 0 ? 34 : -34)), yy = gH(yc.x, yc.z), yw = Math.atan2(F.hx, F.hz);
+        [[0, 11, 24, 0.7], [0, -11, 24, 0.7], [12, 0, 0.7, 22], [-12, 0, 0.7, 22]].forEach(function (q) { B.add(BOX, M(yc.x + Math.sin(yw) * q[1] + Math.cos(yw) * q[0], yy + 0.5, yc.z + Math.cos(yw) * q[1] - Math.sin(yw) * q[0], 0, yw, 0, q[2], 1.1, q[3]), K.rock2); });
+        B.add(PW.cyl(0.07, 0.09, 6, 5), M(yc.x, yy + 3, yc.z), K.woodDark);
+        [K.blue, K.white, K.red, K.green, K.gold].forEach(function (col2, k2) { B.add(BOX, M(yc.x + 0.35, yy + 5.6 - k2 * 0.55, yc.z, 0, yw, 0, 0.6, 0.42, 0.03), col2, { sway: 0.5, mat: 0 }); });
+      });
+      var br = F.at(800, 0), by = PW.riverZ(800) + 2.2, byaw = Math.atan2(-F.nz, F.nx);
+      B.add(BOX, M(br.x, by, br.z, 0, byaw, 0, 46, 0.3, 2.4), K.wood);
+      [-15, 0, 15].forEach(function (q) { B.add(BOX, M(br.x + F.nx * q, by - 1.3, br.z + F.nz * q, 0, byaw, 0, 1.4, 2.6, 2.0), K.rock2); });
+      [-1, 1].forEach(function (sd) { B.add(BOX, M(br.x + F.hx * 1.1 * sd, by + 0.6, br.z + F.hz * 1.1 * sd, 0, byaw, 0, 46, 0.08, 0.08), K.woodDark); });
     })();
 
     // ================================================================= bubbles
@@ -340,6 +421,7 @@
     var _c = new T.Color();
     out.setEnv = function (e) {
       megaMat.uniforms.uLamps.value = e.lamps; planeMesh.material.uniforms.uLamp.value = e.lamps;
+      river.material.uniforms.uBright.value.copy(bubU.uBright.value);
       bubU.uBright.value.copy(e.hemiS).multiplyScalar(e.hemiI * 0.55).add(_c.copy(e.sunCol).multiplyScalar(e.sunI * 0.22));
     };
     out.update = function (dt, t, st) {
