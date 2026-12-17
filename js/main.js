@@ -157,7 +157,7 @@
 
   // ------------------------------------------------- looking around, exploring
   var orb = { az: 0, el: 0, zoom: 1, idle: 99 };
-  var roam = true, roamAz = world.startAz === undefined ? 172 : world.startAz, roamEl = -12, roamDist = 8.5, rewrap = false, lift = 0;
+  var roam = true, roamAz = world.startAz === undefined ? 172 : world.startAz, roamEl = -9, roamDist = 8.5, rewrap = false, lift = 0;
   document.documentElement.classList.add('roam');
   var btnRoam = document.getElementById('roam'), btnJump = document.getElementById('jump'), elTip = document.getElementById('tip');
   function zoomBy(f) {

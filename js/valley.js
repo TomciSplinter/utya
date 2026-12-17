@@ -269,7 +269,7 @@
     }
     function quack(p, t, every, at2) { var cyc = (t + at2) % every; if (cyc < 0.5) p.beak = 0.5 + 0.5 * Math.sin(cyc * 38); }
 
-    var HOME = PW.shoreAt(TS, -6.5);                             // the duck lives at the statue's feet now
+    var HOME = PW.shoreAt(TS, -17.5);                             // the duck lives at the statue's feet now
     var home = simple('home', HOME.x, HOME.z, yawTo(HOME.x, HOME.z, STAT.x, STAT.z) + 0.5, HOME.x + 2, HOME.z + 3, {
       pose: function (p, t) {                                    // alone in the middle of all this, and fine about it
         p.hy = Math.sin(t * 0.4) * 0.6 + Math.sin(t * 0.19 + 1) * 0.25; p.hp = Math.sin(t * 0.7) * 0.05 - 0.04;
